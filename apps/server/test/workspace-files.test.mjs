@@ -268,7 +268,6 @@ test('遍历途中父目录被替换为指向外部的符号链接，仍读到�
   await mkdir(join(root, 'safe'));
   await writeFile(join(root, 'safe', 'f.txt'), 'BENIGN');
 
-  let leaked = false;
   let result;
   try {
     result = await readFileContent(root, 'safe/f.txt', {
@@ -286,7 +285,7 @@ test('遍历途中父目录被替换为指向外部的符号链接，仍读到�
     }
     throw error;
   }
-  leaked = result.text.includes('SECRET');
+  const leaked = result.text.includes('SECRET');
   assert.equal(leaked, false, '不得读到工作区外内容');
   assert.equal(result.text, 'BENIGN');
 });
@@ -584,7 +583,7 @@ test('列举与读取的失败路径不泄露描述符', async (t) => {
 // ── 根祖先替换：必须从文件系统根逐级打开，不能只保护最后一级 ────────
 
 test('根目录的祖先被替换为符号链接时拒绝访问', async (t) => {
-  const { base, root, outside } = await setup(t);
+  const { root, outside } = await setup(t);
   await writeFile(join(root, 'f.txt'), 'BENIGN');
   // 构造一个"外部"目录，其中也有同名 root/ 与 f.txt，
   // 使 lstat(root) 仍返回 isDirectory=true、isSymbolicLink=false。
@@ -592,7 +591,6 @@ test('根目录的祖先被替换为符号链接时拒绝访问', async (t) => {
   await writeFile(join(outside, 'root', 'f.txt'), 'SECRET');
 
   // 把根的祖先目录替换成指向外部的符号链接。
-  const parent = join(base, '.') === base ? base : base;
   const rootParent = join(root, '..');
   const m = await import('node:fs/promises');
   const movedParent = `${rootParent}-moved`;
@@ -629,7 +627,7 @@ test('openRootDirectory 返回已确认的根目录句柄', async (t) => {
 });
 
 test('openRootDirectory 在祖先被替换时拒绝', async (t) => {
-  const { base, root, outside } = await setup(t);
+  const { root, outside } = await setup(t);
   await mkdir(join(outside, 'root'), { recursive: true });
   const m = await import('node:fs/promises');
   const rootParent = join(root, '..');
@@ -640,7 +638,6 @@ test('openRootDirectory 在祖先被替换时拒绝', async (t) => {
     assert.equal(error.code, 'WORKSPACE_UNAVAILABLE');
     return true;
   });
-  void base;
 });
 
 // ── 安全创建子目录：逐级 fd 相对 mkdir，禁止拼多级路径 ──────────────
