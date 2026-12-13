@@ -1,0 +1,35 @@
+{
+  "name": "@pi-workspace/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "cli": "node src/cli.ts",
+    "dev": "node --watch src/main.ts",
+    "init-admin": "node src/main.ts --init-admin",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:sdk": "vitest run test/pi-session.test.mjs",
+    "test:runtime": "vitest run test/runtime.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.6",
+    "@types/ws": "8.18.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.9.0",
+    "@fastify/websocket": "11.3.7",
+    "@libsql/client": "0.15.15",
+    "@pi-workspace/protocol": "workspace:*",
+    "@pi-workspace/shared": "workspace:*",
+    "drizzle-orm": "0.45.2",
+    "fastify": "5.12.7",
+    "node-pty": "1.1.0",
+    "ws": "8.23.2",
+    "zod": "4.6.7"
+  }
+}

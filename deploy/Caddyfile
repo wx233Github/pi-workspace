@@ -1,0 +1,45 @@
+# Pi Workspace 反向代理入口（Caddy）。容器内路径固定为 /etc/caddy/Caddyfile。
+# 职责：终止 TLS、提供 apps/web 静态产物、把 API 与 WebSocket 转发给 API 容器。
+#
+# 需要的环境变量：
+#   PI_WORKSPACE_DOMAIN  对外域名，例如 pi.example.com（自动申请证书，必须能解析到本机）
+# 直连 IP 或本机自测时可临时使用 localhost 或 127.0.0.1，此时 Caddy 使用内部 CA，
+# 浏览器需要信任该 CA 才能登录。
+#
+# 服务端按 PI_WORKSPACE_ORIGIN 校验 Origin，取值必须是 https://<同一域名>，
+# 因此 Caddy 不做 Host 改写，也不需要额外信任 X-Forwarded-* 头。
+{
+	# 关闭本地管理接口：容器内没有需要热加载配置的场景，减少暴露面。
+	admin off
+}
+
+{$PI_WORKSPACE_DOMAIN:localhost} {
+	# 静态产物按内容类型协商压缩；zstd 与 gzip 都由标准 encode 模块提供。
+	encode zstd gzip
+
+	# 实时通道：GET /api/v1/ws 走同一路径前缀。
+	# Caddy 的 reverse_proxy 原生透传 HTTP/1.1 Upgrade，WebSocket 不需要单独配置。
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# 探针：由服务端实现，直接转发。
+	@probes path /health /ready
+	handle @probes {
+		reverse_proxy api:3000
+	}
+
+	# 其余路径一律交给前端构建产物：命中文件直接返回，未命中回落到 index.html，
+	# 保证刷新深层路由仍能加载应用。
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}

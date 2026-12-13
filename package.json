@@ -1,0 +1,28 @@
+{
+  "name": "pi-workspace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.23.0"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present run dev",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r --if-present run test",
+    "test:watch": "pnpm -r --parallel --if-present run test:watch",
+    "test:e2e": "playwright test --config e2e/playwright.config.mjs",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript-eslint": "8.75.0"
+  }
+}

@@ -1,0 +1,89 @@
+# Pi Workspace 部署编排。两个服务，各自一个进程，不挂载 Docker socket。
+#   api   Node API 与 PTY/Agent 运行时，非 root 用户运行，只在容器内网暴露 3000 端口。
+#   proxy Caddy 入口容器：终止 TLS、提供前端静态产物、转发 /api（含 WebSocket）与探针。
+# 前置条件与逐步操作见 docs/DEPLOYMENT.md；模型与域名等变量从项目根的 .env 读取，不写进本文件。
+name: pi-workspace
+
+services:
+  api:
+    build:
+      context: .
+      target: server
+    image: pi-workspace/server:latest
+    restart: unless-stopped
+    # 容器内以 PID 1 之外的 init 进程接管，回收 Agent Shell 留下的孤儿进程。
+    init: true
+    # Agent 与 PTY 的关闭需要时间；留足优雅关闭窗口再发送 SIGKILL。
+    stop_grace_period: 40s
+    # 执行约束：容器内 SDK、Git 与 PTY 全部按同一套限制运行，没有额外的能力位。
+    # 这是宿主机层面的隔离形态，不是恶意代码沙箱；限制是否足够在真实负载下验证前不作结论。
+    read_only: true
+    cap_drop:
+      - ALL
+    # 只读根文件系统下仍需可写的位置：临时目录与运行用户的 HOME。
+    # tmpfs 计入 mem_limit，容量设置需留出余量。
+    tmpfs:
+      - /tmp:mode=1777,size=512m
+      - /home/pi:mode=0700,uid=10001,gid=10001,size=256m
+    pids_limit: ${PI_WORKSPACE_PIDS_LIMIT:-1024}
+    mem_limit: ${PI_WORKSPACE_MEM_LIMIT:-4g}
+    cpus: ${PI_WORKSPACE_CPUS:-2.0}
+    security_opt:
+      - no-new-privileges:true
+    # 不发布 API 的宿主机端口，浏览器通过 proxy 访问；宿主机仍可访问容器网络。
+    expose:
+      - '3000'
+    environment:
+      PI_WORKSPACE_PORT: '3000'
+      # 允许显式覆盖监听地址：容器内必须监听全部接口，proxy 才能连到本服务。
+      # 缺省值仍为 127.0.0.1，直接运行于宿主机时不要设置本变量。
+      PI_WORKSPACE_HOST: '0.0.0.0'
+      # 浏览器实际访问的 Origin，必须与该值完全一致（协议、主机、端口）。
+      PI_WORKSPACE_ORIGIN: 'https://${PI_WORKSPACE_DOMAIN:?在 .env 中设置 PI_WORKSPACE_DOMAIN}'
+      PI_WORKSPACE_DATA_DIR: /var/lib/pi-workspace
+      # 文本模型三项需同时提供；留空即禁用文本执行，/ready 返回 503。
+      PI_TEXT_MODEL_PROVIDER: ${PI_TEXT_MODEL_PROVIDER:-}
+      PI_TEXT_MODEL_MODEL: ${PI_TEXT_MODEL_MODEL:-}
+      PI_TEXT_MODEL_API_KEY: ${PI_TEXT_MODEL_API_KEY:-}
+    volumes:
+      # SQLite、管理员凭据、Pi 会话与技能都在数据目录内，必须持久化。
+      - ./data:/var/lib/pi-workspace
+      # 宿主仓库目录：在界面中登记为项目与工作区。目录属主必须是运行用户（见文档）。
+      - ./workspaces:/workspaces
+    healthcheck:
+      # /health 只表示 HTTP 进程存活；/ready 依赖文本模型，未配置模型时恒为 503，
+      # 因此健康检查用 /health，避免把「未配置模型」误判为容器故障。
+      test:
+        - CMD
+        - node
+        - -e
+        # 三元表达式不写空格，避免 YAML 把 `: ` 解析成映射键值。
+        - fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  proxy:
+    build:
+      context: .
+      target: web
+    image: pi-workspace/web:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PI_WORKSPACE_DOMAIN: ${PI_WORKSPACE_DOMAIN:?在 .env 中设置 PI_WORKSPACE_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      # 证书与 ACME 状态必须持久化，否则每次重建都重新申请并触发签发频率限制。
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

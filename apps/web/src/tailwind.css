@@ -1,0 +1,23 @@
+/*
+ * Tailwind CSS 接线（只取 theme 与 utilities 两层）。
+ *
+ * 这里刻意不导入 preflight：项目已有自己的基础样式（box-sizing、body、
+ * h1、ul、focus-visible 等）都在 styles.css 里，引入 preflight 的全局
+ * reset 会重复覆盖它们，视觉上没有任何收益。
+ *
+ * 由于没有 preflight，v4 的 border 工具类只输出 border-width，
+ * 需要显式带上 `border-solid` 才有可见边框。
+ *
+ * 主题 token 用 @theme inline 引用 styles.css 里的既有变量，
+ * 因此深浅主题切换（[data-theme='light']）自动生效，无需重复定义颜色。
+ */
+
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme inline {
+  /* 只映射当前确实被 utility 类使用的 token，新增用法时再按同一写法追加。 */
+  --color-border: var(--border);
+  --color-text-faint: var(--text-faint);
+}

@@ -1,0 +1,47 @@
+# 构建上下文采用 allowlist：先排除全部，再放行构建输入。
+#
+# 准确边界：放行的是 apps/、packages/、deploy/ 三个目录与四份清单文件，这些目录下的
+# 全部内容都会进入构建上下文。因此「任意自定义 PI_WORKSPACE_DATA_DIR 都不会进镜像」
+# 并不成立——如果部署方把数据目录指向 apps/ 或 packages/ 内部，该目录下的会话文件
+# 仍会被放行。部署数据目录、备份与用户仓库应放在源码构建目录之外，见 docs/DEPLOYMENT.md。
+#
+# 下列排除项覆盖常见的运行期数据形状，但不作为任意路径的过滤机制。
+# 新增参与构建的顶层目录时，必须在第 2 段补一条放行规则（目录与内容都要写）。
+
+# 1) 默认全部排除
+**
+
+# 2) 只放行构建输入。目录与内容都要放行：仅写 `!apps/**` 时父目录已被排除，
+#    Docker 不会进入该目录。
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.nvmrc
+!apps
+!apps/**
+!packages
+!packages/**
+!deploy
+!deploy/**
+
+# 3) 放行后再排除：依赖、构建产物、运行期数据与凭据。
+#    这几条排在后面，覆盖第 2 段的放行结果。
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/data
+**/workspaces
+**/sessions
+**/pi-agent
+**/data-backup*
+**/admin.credentials
+**/.data.lock
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.log
+**/.env
+**/.env.*

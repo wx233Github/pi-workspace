@@ -1,0 +1,44 @@
+/*
+ * 终端视口的尺寸与 xterm 内建元素适配。
+ *
+ * 外层边框、标签页和背景层次由集成方提供；这里只保证组件填满容器、
+ * 隐藏时退出布局，以及 xterm 的 viewport 不再使用默认黑色。
+ */
+
+.terminal-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  /* 窄屏保留 xterm 自身的滚动；横向内容超出时交给原生滚动，不拦截触摸。 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--bg);
+}
+
+/* 非活动面板保持挂载，只退出布局，避免重建终端丢失回滚缓冲。 */
+.terminal-view:not(.is-active) {
+  display: none;
+}
+
+.terminal-view .xterm {
+  width: 100%;
+  height: 100%;
+  /* FitAddon 会把这里的 padding 计入可用宽高，不需要额外的包裹层。 */
+  padding: 4px 6px;
+}
+
+/* xterm 默认把 viewport 底色写死为黑色；跟随主题 token。 */
+.terminal-view .xterm-viewport {
+  background-color: var(--bg);
+}
+
+/*
+ * xterm 的输入 textarea 透明且移出屏幕，全局 :focus-visible 描边不会显示；
+ * 这里把键盘焦点映射到容器上，沿用全局焦点样式。
+ */
+.terminal-view:has(.xterm-helper-textarea:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

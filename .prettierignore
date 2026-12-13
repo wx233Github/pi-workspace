@@ -1,0 +1,9 @@
+# 不格式化这些内容：文档由人维护，产物与锁文件不应重排。
+node_modules
+dist
+coverage
+test-results
+playwright-report
+data
+pnpm-lock.yaml
+*.md
